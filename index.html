@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#FFF6E6">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Tummi">
@@ -40,7 +40,7 @@
   color-scheme: light;
 }
 *{box-sizing:border-box}
-html,body{height:100%}
+html,body{height:100%;touch-action:manipulation;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{margin:0;background:var(--cream);color:var(--ink);font-family:var(--f-body);font-weight:500;-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 body.locked{overflow:hidden}
 button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
@@ -412,7 +412,7 @@ const FIRESTORE_HOST = 'https://firestore.googleapis.com';
    To release: bump APP_VERSION, add an entry at the top of CHANGELOG, and set the same
    version in sw.js (VERSION) so phones refresh their offline copy. People who used an older
    version see a "What's new" popup once; brand-new users don't. */
-const APP_VERSION = '1.6.0';
+const APP_VERSION = '1.6.1';
 const CHANGELOG = [
   {v:'1.6.0', date:'2026-12-04', title:'Mexican, Indian and smarter search', items:[
     ['🌯','Mexican','Its own category, separate from Tacos, for burritos, enchiladas, mole and more.'],
@@ -2159,6 +2159,10 @@ document.addEventListener('click', e=>{
 });
 document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ui.sheet && !(ui.sheet.type==='flow' && flow?.step==='compare')) closeSheet(); });
 
+/* ============ no page zoom ============ */
+['gesturestart','gesturechange','gestureend'].forEach(t=>document.addEventListener(t, e=>e.preventDefault(), {passive:false}));
+document.addEventListener('touchmove', e=>{ if(e.touches.length>1 && !e.target.closest('.leaflet-container')) e.preventDefault(); }, {passive:false});
+
 /* ============ boot ============ */
 (async function boot(){
   const loaded=await loadLocal();
@@ -2190,7 +2194,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ui.sheet && !(u
     else { let skip=false; try{ skip=!!localStorage.getItem('tummi_crew_skip'); }catch(_){}
       if(!skip){ ui.sheet={type:'crew', mode:'join', first:true}; renderSheet(); } }
   }
-  if(showNews && !ui.sheet){ ui.sheet={type:'news', since: seenV || '1.3.0'}; renderSheet(); }
+  if(showNews && !ui.sheet && CHANGELOG.some(e=>vNum(e.v)>vNum(seenV||'1.3.0'))){ ui.sheet={type:'news', since: seenV || '1.3.0'}; renderSheet(); }
 })();
 </script>
 </body>
