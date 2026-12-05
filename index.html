@@ -29,6 +29,8 @@
   --tacos:#2F9A78;  --tacos-ink:#1F7559;
   --wings:#C9527A;  --wings-ink:#A13A5E;
   --steak:#8A4536;
+  --mexican:#2B8AA0;
+  --indian:#8E44AD;
   --grape:#6656D8;
   --liked:#2F9A6C; --fine:#E6A23C; --disliked:#D9573D;
   --f-display:'Outfit', 'Figtree', system-ui, sans-serif;
@@ -231,7 +233,7 @@ textarea.input{min-height:84px;resize:vertical}
 .prefix{position:relative}
 .prefix span{position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--ink-2);font-weight:700}
 .prefix .input{padding-left:28px}
-.catgrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.catgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
 .ctile{display:flex;flex-direction:column;align-items:center;gap:6px;padding:12px 2px;border-radius:var(--r-md);background:var(--card);border:1.5px solid var(--line);font-weight:700;font-size:12px}
 .ctile .e{width:24px;height:24px;color:var(--cc)}
 .ctile.on{background:var(--ink);border-color:var(--ink);color:var(--cream)}
@@ -410,8 +412,13 @@ const FIRESTORE_HOST = 'https://firestore.googleapis.com';
    To release: bump APP_VERSION, add an entry at the top of CHANGELOG, and set the same
    version in sw.js (VERSION) so phones refresh their offline copy. People who used an older
    version see a "What's new" popup once; brand-new users don't. */
-const APP_VERSION = '1.5.1';
+const APP_VERSION = '1.6.0';
 const CHANGELOG = [
+  {v:'1.6.0', date:'2026-12-04', title:'Mexican, Indian and smarter search', items:[
+    ['🌯','Mexican','Its own category, separate from Tacos, for burritos, enchiladas, mole and more.'],
+    ['🍛','Indian','A new category for curries, biryani, tandoori and dosa.'],
+    ['🎯','Search favors your city','Pick or type a city in Location and restaurant search shows places there first.'],
+  ]},
   {v:'1.5.1', date:'2026-11-22', title:'Pin any place', items:[
     ['🔎','Better place search','Find this place is more forgiving about spelling and looks near the city you picked.'],
     ['📍','Can\'t find it? Pin it anyway','Type the street address, or tap Drop a pin and move the map to the spot.'],
@@ -453,12 +460,29 @@ const BASE_CATS = [
   {k:'burger', name:'Burgers', one:'burger', emoji:'🍔', color:'var(--burger)', text:'#fff', styles:['Smash','Pub','Diner','Gourmet','Double','Veggie']},
   {k:'pizza',  name:'Pizza',   one:'pizza',  emoji:'🍕', color:'var(--pizza)',  text:'#2A1C12', styles:['NY','Detroit','Neapolitan','Chicago deep dish','Tavern','Sicilian','Grandma']},
   {k:'tacos',  name:'Tacos',   one:'taco',   emoji:'🌮', color:'var(--tacos)',  text:'#fff', styles:['Al pastor','Birria','Carnitas','Asada','Fish','Chicken']},
+  {k:'mexican', name:'Mexican', one:'Mexican spot', emoji:'🌯', color:'var(--mexican)', text:'#fff', styles:['Burritos','Enchiladas','Mole','Tamales','Tex-Mex','Oaxacan','Mariscos','Breakfast']},
   {k:'wings',  name:'Wings',   one:'wing order', emoji:'🍗', color:'var(--wings)', text:'#fff', styles:['Buffalo','Dry rub','BBQ','Garlic parm','Korean','Lemon pepper']},
   {k:'steak',  name:'Steaks',  one:'steak',  emoji:'🥩', color:'var(--steak)',  text:'#fff', styles:['Ribeye','NY strip','Filet','Porterhouse','Sirloin','Tomahawk','Skirt']},
+  {k:'indian', name:'Indian', one:'Indian spot', emoji:'🍛', color:'var(--indian)', text:'#fff', styles:['North Indian','South Indian','Curry','Biryani','Tandoori','Dosa','Street food','Buffet']},
 ];
 const CATS = [...BASE_CATS];
 const CAT = Object.fromEntries(CATS.map(c=>[c.k,c]));
 function inkFor(hex){ const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return '#fff'; const n=parseInt(m[1],16); const r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b)>165 ? '#2A1C12' : '#fff'; }
+function mergeCustomIntoBase(){
+  let changed=false;
+  for(const c of Object.values(S.cats||{})){
+    const base=BASE_CATS.find(b=>norm(b.name)===norm(c.name)); if(!base) continue;
+    for(const it of Object.values(S.items)) if(it.cat===c.k){ it.cat=base.k; changed=true; }
+    for(const w of Object.values(S.wants)) if(w.cat===c.k){ w.cat=base.k; changed=true; }
+    for(const o of Object.values(S.orders)){ const from=o[c.k]; if(!from) continue;
+      o[base.k] ??= {liked:[],fine:[],disliked:[]};
+      for(const b of BUCKETS) for(const id of from[b.k]||[]) if(!o[base.k][b.k].includes(id)) o[base.k][b.k].push(id);
+      delete o[c.k]; changed=true; }
+    delete S.cats[c.k]; changed=true;
+  }
+  if(changed){ rebuildCats(); commit(); }
+  return changed;
+}
 function rebuildCats(){
   const custom=Object.values(S.cats||{}).filter(c=>c && c.k && c.name).sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))
     .map(c=>({styles:[], ...c, one:c.one||c.name.toLowerCase(), text:inkFor(c.color), custom:true}));
@@ -481,6 +505,8 @@ const FOOD_ICON = {
   pizza:  svgI('<path d="M12 21 3.6 6.6a16.5 16.5 0 0 1 16.8 0z"/><path d="M5 9a13.8 13.8 0 0 1 14 0"/><circle cx="12" cy="12" r="1.1"/><circle cx="9.6" cy="15.4" r=".9"/><circle cx="14.3" cy="15" r=".9"/>'),
   tacos:  svgI('<path d="M3 17.5a9 9 0 0 1 18 0z"/><path d="M6.5 13c1-.9 2-.9 3 0s2 .9 3 0 2-.9 3 0 1.8.8 2.3.2"/>'),
   wings:  svgI('<circle cx="15" cy="9" r="5.5"/><path d="M11 12.9 7 16.9"/><circle cx="5.6" cy="16.6" r="1.6"/><circle cx="7.4" cy="18.4" r="1.6"/>'),
+  mexican: svgI('<path d="M4.6 15.9 15.9 4.6a3.6 3.6 0 0 1 5.1 5.1L9.7 21a3.6 3.6 0 0 1-5.1-5.1z"/><path d="M8.2 12.3l3.5 3.5M12.3 8.2l3.5 3.5"/>'),
+  indian: svgI('<path d="M3.5 12h17a8.5 8.5 0 0 1-17 0z"/><path d="M9.5 20.5h5"/><path d="M9 8.5c-.9-1.1.9-2.1 0-3.3M12 8.5c-.9-1.1.9-2.1 0-3.3M15 8.5c-.9-1.1.9-2.1 0-3.3"/>'),
   steak:  svgI('<path d="M5.3 8.6C5.8 5.7 8.6 4 12.2 4c4.8 0 7.8 3 7.8 7.1 0 5-3.9 8.9-8.9 8.9-3.4 0-5.9-1.9-5.9-4.7 0-1.6 1-2.6 1-3.6s-1.2-1.6-.9-3.1z"/><circle cx="14" cy="10.5" r="2"/>'),
   all:    svgI('<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17.5 21V3c-2.3 1.6-3 4.6-3 8.5h3"/>'),
 };
@@ -783,6 +809,7 @@ async function syncNow(){
       }
       crewSync.cursor=res.now;
       if(changed){
+        mergeCustomIntoBase();
         if(!S.profiles.length) S.profiles=[{id:'p_'+uid(), name:'Me', color:P_COLORS[0]}];
         if(!profile(S.activeId)) S.activeId=S.profiles[0].id;
         renderMain();
@@ -1694,7 +1721,8 @@ async function geoSearch(mode){
   const q0=(byAddr? (flow.addrQ||'') : it.place).trim();
   if(!q0){ flow.geoMsg= byAddr? 'Type the street address first.' : 'Type the place name first.'; renderSheet(); return; }
   flow.geoMsg='Searching…'; flow.geoResults=[]; renderSheet();
-  const loc=it.location.trim(); const c=acCenter();
+  const loc=it.location.trim(); const c=await placeCenter();
+  if(!flow) return;
   const results=[]; const seen=new Set();
   const add=r=>{ const k=r.lat.toFixed(4)+','+r.lng.toFixed(4); if(seen.has(k)||isNaN(r.lat)) return; seen.add(k); results.push(r); };
   // 1. Photon: forgiving about spelling, and biased toward the chosen city / where you are
@@ -1755,6 +1783,30 @@ function photonPlace(f){
   const city=p.city||p.town||p.village||p.district||p.locality||(p.type==='city'?p.name:'')||'';
   return {p, lat:+(+lat).toFixed(5), lng:+(+lng).toFixed(5), street, city, state:p.state||'', country:p.countrycode||''};
 }
+// Where is the city typed in Location? Picked suggestion > your own pins there > a lookup (cached).
+const cityGeoCache={};
+async function cityCenter(name){
+  const k=norm(name); if(!k) return null;
+  if(flow?.locGeo && norm(flow.locGeoName||name)===k) return flow.locGeo;
+  const pins=[...Object.values(S.items), ...Object.values(S.wants)].filter(x=>hasPin(x) && norm(x.location)===k);
+  if(pins.length) return {lat:pins.reduce((a,x)=>a+x.lat,0)/pins.length, lng:pins.reduce((a,x)=>a+x.lng,0)/pins.length};
+  if(k in cityGeoCache) return cityGeoCache[k];
+  if(IN_CLAUDE) return null;
+  try{
+    const params=new URLSearchParams({q:name, limit:'5', lang:'en'});
+    ['city','town','village','suburb','neighbourhood','quarter'].forEach(v=>params.append('osm_tag','place:'+v));
+    const r=await fetch(PHOTON+'?'+params,{headers:{Accept:'application/json'}}); if(!r.ok) throw 0;
+    const f=((await r.json()).features||[]).map(photonPlace);
+    const pick=f.find(x=>x.country==='US') || f[0];
+    return cityGeoCache[k]= pick? {lat:pick.lat, lng:pick.lng} : null;
+  }catch(e){ return null; }
+}
+async function placeCenter(){
+  if(!flow) return null;
+  const loc=(document.getElementById('f-loc')?.value ?? flow.item.location).trim();
+  if(loc){ const c=await cityCenter(loc); if(c) return {...c, city:true}; }
+  return acCenter();
+}
 function acCenter(){
   if(!flow) return null;
   if(flow.locGeo) return flow.locGeo;
@@ -1765,10 +1817,12 @@ function acCenter(){
 }
 function acPast(kind, q){
   const n=norm(q);
-  const all = kind==='loc' ? [...areaNames(Object.values(S.items)).values()]
-    : [...new Map(Object.values(S.items).map(i=>[norm(i.place), i])).values()];
-  return all.filter(x=>{ const name=kind==='loc'?x:x.place; return !n || norm(name).includes(n); }).slice(0, n?4:5)
-    .map(x=> kind==='loc' ? {kind:'past', name:x, sub:'Used before'} : {kind:'past', name:x.place, sub:[x.address||x.location, 'You ranked here'].filter(Boolean).join(' · '), item:x});
+  const hit=name=>{ const t=norm(name); return !n || t.startsWith(n) || t.split(' ').some(w=>w.startsWith(n)); };
+  if(kind==='loc') return [...areaNames(Object.values(S.items)).values()].filter(hit).slice(0, n?4:5).map(x=>({kind:'past', name:x, sub:'Used before'}));
+  const loc=norm(document.getElementById('f-loc')?.value ?? flow.item.location);
+  const all=[...new Map(Object.values(S.items).map(i=>[norm(i.place), i])).values()].filter(x=>hit(x.place));
+  all.sort((a,b)=>(loc && norm(b.location)===loc ? 1:0)-(loc && norm(a.location)===loc ? 1:0));
+  return all.slice(0, n?4:5).map(x=>({kind:'past', name:x.place, sub:[x.address||x.location, 'You ranked here'].filter(Boolean).join(' · '), item:x}));
 }
 function acRender(kind, msg){
   const box=document.getElementById('ac-'+kind); if(!box) return;
@@ -1789,17 +1843,30 @@ function acInput(kind, typed){
 async function acFetch(kind, q){
   if(!flow) return;
   const st=ac[kind]; const seq=++st.seq;
-  const params=new URLSearchParams({q, limit: kind==='loc'?'8':'10', lang:'en'});
-  const c=acCenter();
-  if(kind==='loc'){ ['city','town','village','suburb','neighbourhood','quarter','hamlet'].forEach(v=>params.append('osm_tag','place:'+v)); }
-  else { FOOD_TAGS.forEach(v=>params.append('osm_tag','amenity:'+v)); }
-  if(c){ params.set('lat',c.lat); params.set('lon',c.lng); params.set('location_bias_scale', kind==='loc'?'0.3':'0.6'); params.set('zoom', kind==='loc'?'8':'12'); }
-  if(kind==='place' && flow.locGeo){ const {lat,lng}=flow.locGeo; params.set('bbox',[lng-.35,lat-.25,lng+.35,lat+.25].join(',')); }
-  try{
+  const c= kind==='place' ? await placeCenter() : acCenter();
+  if(seq!==st.seq || !flow) return;
+  const query=async(extra)=>{
+    const params=new URLSearchParams({q, limit: kind==='loc'?'8':'10', lang:'en'});
+    if(kind==='loc'){ ['city','town','village','suburb','neighbourhood','quarter','hamlet'].forEach(v=>params.append('osm_tag','place:'+v)); }
+    else { FOOD_TAGS.forEach(v=>params.append('osm_tag','amenity:'+v)); }
+    if(c){ params.set('lat',c.lat); params.set('lon',c.lng); params.set('location_bias_scale', kind==='loc'?'0.3':'0.2'); params.set('zoom', kind==='loc'?'8':'12'); }
+    if(extra?.bbox) params.set('bbox', extra.bbox);
     const r=await fetch(PHOTON+'?'+params, {headers:{Accept:'application/json'}}); if(!r.ok) throw 0;
-    const j=await r.json(); if(seq!==st.seq || !flow) return;
+    return ((await r.json()).features||[]).map(photonPlace).filter(x=>x.p.name);
+  };
+  try{
+    let feats;
+    if(kind==='place' && c?.city){
+      // the chosen city's area first (~25 km around it), then anywhere else if that's thin
+      const box=[c.lng-.35,c.lat-.25,c.lng+.35,c.lat+.25];
+      feats=await query({bbox:box.join(',')});
+      if(feats.length<4){ const more=await query(); feats=[...feats, ...more]; }
+      const inBox=x=>x.lng>=box[0]&&x.lng<=box[2]&&x.lat>=box[1]&&x.lat<=box[3];
+      feats.sort((a,b)=>(inBox(b)?1:0)-(inBox(a)?1:0) || Math.hypot(a.lat-c.lat,a.lng-c.lng)-Math.hypot(b.lat-c.lat,b.lng-c.lng));
+    } else feats=await query();
+    if(seq!==st.seq || !flow) return;
     const seen=new Set(st.list.map(x=>norm(x.name)+'|'+norm(x.sub)));
-    let rows=(j.features||[]).map(photonPlace).filter(x=>x.p.name).map(x=>{
+    let rows=feats.map(x=>{
       if(kind==='loc'){ const sub=[x.p.county&&x.p.county!==x.p.name?x.p.county:'', x.state, x.country&&x.country!=='US'?x.country:''].filter(Boolean).join(', ');
         return {kind:'geo', name:x.p.name, sub, lat:x.lat, lng:x.lng, us:x.country==='US'}; }
       const sub=[x.street, x.city, x.state].filter(Boolean).join(', ');
@@ -1816,7 +1883,7 @@ async function acFetch(kind, q){
 function acPick(kind, i){
   const r=ac[kind].list[i]; if(!r || !flow) return;
   const it=flow.item;
-  if(kind==='loc'){ it.location=r.name; if(r.lat!=null) flow.locGeo={lat:r.lat, lng:r.lng}; }
+  if(kind==='loc'){ it.location=r.name; if(r.lat!=null){ flow.locGeo={lat:r.lat, lng:r.lng}; flow.locGeoName=r.name; } else flow.locGeo=null; }
   else {
     it.place=r.name;
     if(r.kind==='geo'){ Object.assign(it,{lat:r.lat, lng:r.lng, address:r.addr||r.name}); if(!it.location.trim() && r.city) it.location=r.city; flow.geoMsg=''; flow.geoResults=[]; }
@@ -2111,6 +2178,7 @@ document.addEventListener('keydown', e=>{ if(e.key==='Escape' && ui.sheet && !(u
   markVersionSeen();
   ensureS(); rebuildCats();
   if(crew) syncMode='crew';
+  if(loaded) mergeCustomIntoBase();
   if(crew && loaded){ if(hasDemo()) stripDemo(); if(!S.profiles.length) S.profiles=[{id:'p_'+uid(), name:'Me', color:P_COLORS[0]}]; if(!profile(S.activeId)) S.activeId=S.profiles[0].id; }
   render();
   connectRemote();
