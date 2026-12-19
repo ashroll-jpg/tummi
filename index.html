@@ -31,6 +31,7 @@
   --steak:#8A4536;
   --mexican:#2B8AA0;
   --indian:#8E44AD;
+  --destination:#2563A8;
   --grape:#6656D8;
   --liked:#2F9A6C; --fine:#E6A23C; --disliked:#D9573D;
   --f-display:'Outfit', 'Figtree', system-ui, sans-serif;
@@ -412,8 +413,11 @@ const FIRESTORE_HOST = 'https://firestore.googleapis.com';
    To release: bump APP_VERSION, add an entry at the top of CHANGELOG, and set the same
    version in sw.js (VERSION) so phones refresh their offline copy. People who used an older
    version see a "What's new" popup once; brand-new users don't. */
-const APP_VERSION = '1.6.1';
+const APP_VERSION = '1.7.0';
 const CHANGELOG = [
+  {v:'1.7.0', date:'2026-12-19', title:'Destination food', items:[
+    ['🌍','Destination','A new category for trips abroad and one-of-a-kind spots that don\'t fit anywhere else. Rank them against each other and see your crew\'s finds.'],
+  ]},
   {v:'1.6.0', date:'2026-12-04', title:'Mexican, Indian and smarter search', items:[
     ['🌯','Mexican','Its own category, separate from Tacos, for burritos, enchiladas, mole and more.'],
     ['🍛','Indian','A new category for curries, biryani, tandoori and dosa.'],
@@ -460,12 +464,14 @@ const BASE_CATS = [
   {k:'burger', name:'Burgers', one:'burger', emoji:'🍔', color:'var(--burger)', text:'#fff', styles:['Smash','Pub','Diner','Gourmet','Double','Veggie']},
   {k:'pizza',  name:'Pizza',   one:'pizza',  emoji:'🍕', color:'var(--pizza)',  text:'#2A1C12', styles:['NY','Detroit','Neapolitan','Chicago deep dish','Tavern','Sicilian','Grandma']},
   {k:'tacos',  name:'Tacos',   one:'taco',   emoji:'🌮', color:'var(--tacos)',  text:'#fff', styles:['Al pastor','Birria','Carnitas','Asada','Fish','Chicken']},
-  {k:'mexican', name:'Mexican', one:'Mexican spot', emoji:'🌯', color:'var(--mexican)', text:'#fff', styles:['Burritos','Enchiladas','Mole','Tamales','Tex-Mex','Oaxacan','Mariscos','Breakfast']},
+  {k:'mexican', name:'Mexican', one:'Mexican spot', many:'Mexican spots', emoji:'🌯', color:'var(--mexican)', text:'#fff', styles:['Burritos','Enchiladas','Mole','Tamales','Tex-Mex','Oaxacan','Mariscos','Breakfast']},
   {k:'wings',  name:'Wings',   one:'wing order', emoji:'🍗', color:'var(--wings)', text:'#fff', styles:['Buffalo','Dry rub','BBQ','Garlic parm','Korean','Lemon pepper']},
   {k:'steak',  name:'Steaks',  one:'steak',  emoji:'🥩', color:'var(--steak)',  text:'#fff', styles:['Ribeye','NY strip','Filet','Porterhouse','Sirloin','Tomahawk','Skirt']},
-  {k:'indian', name:'Indian', one:'Indian spot', emoji:'🍛', color:'var(--indian)', text:'#fff', styles:['North Indian','South Indian','Curry','Biryani','Tandoori','Dosa','Street food','Buffet']},
+  {k:'indian', name:'Indian', one:'Indian spot', many:'Indian spots', emoji:'🍛', color:'var(--indian)', text:'#fff', styles:['North Indian','South Indian','Curry','Biryani','Tandoori','Dosa','Street food','Buffet']},
+  {k:'destination', name:'Destination', one:'destination spot', many:'destination spots', emoji:'🌍', color:'var(--destination)', text:'#fff', styles:['Local specialty','Street food','Market','Michelin','Fine dining','Seafood','Dessert','Hidden gem','Bucket list']},
 ];
 const CATS = [...BASE_CATS];
+const catMany = c => c.many || c.name.toLowerCase();
 const CAT = Object.fromEntries(CATS.map(c=>[c.k,c]));
 function inkFor(hex){ const m=/^#?([0-9a-f]{6})$/i.exec(hex||''); if(!m) return '#fff'; const n=parseInt(m[1],16); const r=n>>16, g=(n>>8)&255, b=n&255; return (0.299*r+0.587*g+0.114*b)>165 ? '#2A1C12' : '#fff'; }
 function mergeCustomIntoBase(){
@@ -507,6 +513,7 @@ const FOOD_ICON = {
   wings:  svgI('<circle cx="15" cy="9" r="5.5"/><path d="M11 12.9 7 16.9"/><circle cx="5.6" cy="16.6" r="1.6"/><circle cx="7.4" cy="18.4" r="1.6"/>'),
   mexican: svgI('<path d="M4.6 15.9 15.9 4.6a3.6 3.6 0 0 1 5.1 5.1L9.7 21a3.6 3.6 0 0 1-5.1-5.1z"/><path d="M8.2 12.3l3.5 3.5M12.3 8.2l3.5 3.5"/>'),
   indian: svgI('<path d="M3.5 12h17a8.5 8.5 0 0 1-17 0z"/><path d="M9.5 20.5h5"/><path d="M9 8.5c-.9-1.1.9-2.1 0-3.3M12 8.5c-.9-1.1.9-2.1 0-3.3M15 8.5c-.9-1.1.9-2.1 0-3.3"/>'),
+  destination: svgI('<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.6 3.8 5.6 3.8 9s-1.3 6.4-3.8 9c-2.5-2.6-3.8-5.6-3.8-9S9.5 5.6 12 3z"/>'),
   steak:  svgI('<path d="M5.3 8.6C5.8 5.7 8.6 4 12.2 4c4.8 0 7.8 3 7.8 7.1 0 5-3.9 8.9-8.9 8.9-3.4 0-5.9-1.9-5.9-4.7 0-1.6 1-2.6 1-3.6s-1.2-1.6-.9-3.1z"/><circle cx="14" cy="10.5" r="2"/>'),
   all:    svgI('<path d="M7 3v18M4.5 3v5a2.5 2.5 0 0 0 5 0V3M17.5 21V3c-2.3 1.6-3 4.6-3 8.5h3"/>'),
 };
@@ -1013,14 +1020,14 @@ function viewLists(){
   const anyData=Object.keys(S.items).length>0;
   const areaSel = areas.size ? `<label class="select ${ui.area?'on':''}" for="area-filter"><span aria-hidden="true" style="width:16px;height:16px;display:grid;color:var(--burger)">${ic.map}</span><select id="area-filter" data-change="area" aria-label="Filter by area"><option value="">All areas</option>${[...areas].sort((a,b)=>a[1].localeCompare(b[1])).map(([k,v])=>`<option value="${esc(k)}" ${k===ui.area?'selected':''}>${esc(v)}</option>`).join('')}</select>${ic.chev}</label>` : '';
   return `${catTabs(ui.cat,'set-cat',counts)}
-    <div class="list-head"><h2>${esc(p.name)}'s ${c.name.toLowerCase()}</h2><div class="list-tools"><span class="sub num">${rows.length} ranked</span>${c.custom?`<button class="icon-btn" data-a="cat-edit" data-k="${c.k}" aria-label="Edit ${esc(c.name)} category">${ic.pen}</button>`:''}${rows.length&&!IN_CLAUDE?`<button class="small-btn" data-a="share-top">Share</button>`:''}</div></div>
+    <div class="list-head"><h2>${esc(p.name)}'s ${catMany(c)}</h2><div class="list-tools"><span class="sub num">${rows.length} ranked</span>${c.custom?`<button class="icon-btn" data-a="cat-edit" data-k="${c.k}" aria-label="Edit ${esc(c.name)} category">${ic.pen}</button>`:''}${rows.length&&!IN_CLAUDE?`<button class="small-btn" data-a="share-top">Share</button>`:''}</div></div>
     ${areaSel||styles.length>1?`<div class="filters">${areaSel}${ui.area?'<button class="small-btn" data-a="clear-area">Clear</button>':''}</div>`:''}
     ${styles.length>1?`<div class="chips" aria-label="Filter by style"><button class="chip ${ui.style==='all'?'on':''}" data-a="style" data-v="all">All styles</button>${styles.map(s=>`<button class="chip ${ui.style===s?'on':''}" data-a="style" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>`:''}
-    ${rows.length && rows.length<MIN_FOR_STABLE?`<div class="note"><span class="dot"></span><span><b>Still calibrating.</b> Scores settle once you've ranked ${MIN_FOR_STABLE} ${c.name.toLowerCase()}. With only a few, everything sits near the middle of its range.</span></div>`:''}
-    ${ui.area && rows.length?`<p class="muted" style="font-size:13px;margin:-2px 4px 10px">Ranks are out of all ${rows.length} of ${esc(p.name)}'s ${c.name.toLowerCase()}, not just ${esc(areas.get(ui.area))}.</p>`:''}
+    ${rows.length && rows.length<MIN_FOR_STABLE?`<div class="note"><span class="dot"></span><span><b>Still calibrating.</b> Scores settle once you've ranked ${MIN_FOR_STABLE} ${catMany(c)}. With only a few, everything sits near the middle of its range.</span></div>`:''}
+    ${ui.area && rows.length?`<p class="muted" style="font-size:13px;margin:-2px 4px 10px">Ranks are out of all ${rows.length} of ${esc(p.name)}'s ${catMany(c)}, not just ${esc(areas.get(ui.area))}.</p>`:''}
     ${shown.length?`<div class="list">${shown.map(row).join('')}</div>`:
-      rows.length?`<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>None in ${esc(areas.get(ui.area)||'this area')}</h3><p>${esc(p.name)} hasn't ranked ${c.name.toLowerCase()} here yet.</p><button class="btn" data-a="clear-area">Show all areas</button></div>`:
-      `<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>No ${c.name.toLowerCase()} yet</h3><p>Log one and Tummi will slot it in with a few quick head-to-heads.</p>
+      rows.length?`<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>None in ${esc(areas.get(ui.area)||'this area')}</h3><p>${esc(p.name)} hasn't ranked ${catMany(c)} here yet.</p><button class="btn" data-a="clear-area">Show all areas</button></div>`:
+      `<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>No ${catMany(c)} yet</h3><p>Log one and Tummi will slot it in with a few quick head-to-heads.</p>
        <button class="btn accent" style="--cc:${c.color};--ct:${c.text}" data-a="add" data-cat="${c.k}">Rank a ${c.one}</button>
        ${!anyData?'<button class="btn" data-a="demo">Load sample data</button>':''}</div>`}
     ${wantSection(c)}`;
@@ -1037,7 +1044,7 @@ function wantRow(w){
 function wantSection(c){
   const list=wantsFor(c.k).sort((a,b)=>(b.wantIds||[]).length-(a.wantIds||[]).length || (b.createdAt||0)-(a.createdAt||0));
   return `<h3 class="section-title">Want to try</h3>
-    ${list.length?`<div class="stack" style="gap:8px">${list.map(wantRow).join('')}</div>`:`<p class="muted" style="font-size:13.5px;margin:0 4px 10px">Heard about a ${esc(c.one)} spot? Save it here so the crew sees it too.</p>`}
+    ${list.length?`<div class="stack" style="gap:8px">${list.map(wantRow).join('')}</div>`:`<p class="muted" style="font-size:13.5px;margin:0 4px 10px">Heard about ${/spot$/.test(c.one)?/^[aeiou]/i.test(c.one)?'an '+esc(c.one):'a '+esc(c.one):'a '+esc(c.one)+' spot'}? Save it here so the crew sees it too.</p>`}
     <button class="btn block" style="margin-top:10px" data-a="want-new" data-cat="${c.k}">☆ Add a place to try</button>`;
 }
 function sheetWant(){
@@ -1242,10 +1249,10 @@ function viewFeed(){
     const p=profile(e.pid); const isNew=e.t>before && e.pid!==me; const name=e.pid===me?'You':esc(p.name);
     if(e.type==='rank'){ const it=e.it, c=CAT[it.cat]; const rows=rk(it.profileId,it.cat); const r=rows.find(x=>x.item.id===it.id); if(!r) continue;
       const rc=reactsOf(it.id), cc=commentsOf(it.id).length;
-      out.push(`<button class="ev ${isNew?'new':''}" data-a="open-item" data-id="${it.id}">${avatar(p,36)}<div><div class="txt"><b>${name}</b> ranked <b>${esc(it.place)}</b>${it.dish?` (${esc(it.dish)})`:''} #${r.rank} of ${rows.length} ${esc(c.name.toLowerCase())}</div>
+      out.push(`<button class="ev ${isNew?'new':''}" data-a="open-item" data-id="${it.id}">${avatar(p,36)}<div><div class="txt"><b>${name}</b> ranked <b>${esc(it.place)}</b>${it.dish?` (${esc(it.dish)})`:''} #${r.rank} of ${rows.length} ${esc(catMany(c))}</div>
         <div class="meta2"><span>${ago(e.t)}</span>${it.location?`<span>${esc(it.location)}</span>`:''}${rc.length?`<span>${[...new Set(rc.map(x=>x.e))].join('')} ${rc.length}</span>`:''}${cc?`<span>💬 ${cc}</span>`:''}</div></div>${scoreBubble(r.score,r.bucket,'sm')}</button>`); }
     else if(e.type==='want'){ const w=e.w, c=CAT[w.cat];
-      out.push(`<button class="ev ${isNew?'new':''}" data-a="open-want" data-id="${w.id}">${avatar(p,36)}<div><div class="txt"><b>${name}</b> wants to try <b>${esc(w.place)}</b> for ${esc(c.name.toLowerCase())}</div><div class="meta2"><span>${ago(e.t)}</span>${w.location?`<span>${esc(w.location)}</span>`:''}<span>${(w.wantIds||[]).length} ${(w.wantIds||[]).length===1?'wants':'want'} it</span></div></div><span class="want-n">☆</span></button>`); }
+      out.push(`<button class="ev ${isNew?'new':''}" data-a="open-want" data-id="${w.id}">${avatar(p,36)}<div><div class="txt"><b>${name}</b> wants to try <b>${esc(w.place)}</b> for ${esc(c.many?c.name:catMany(c))}</div><div class="meta2"><span>${ago(e.t)}</span>${w.location?`<span>${esc(w.location)}</span>`:''}<span>${(w.wantIds||[]).length} ${(w.wantIds||[]).length===1?'wants':'want'} it</span></div></div><span class="want-n">☆</span></button>`); }
     else if(e.type==='comment'){ const it=e.it; const owner=profile(it.profileId);
       out.push(`<button class="ev ${isNew?'new':''}" data-a="open-item" data-id="${it.id}">${avatar(p,36)}<div><div class="txt"><b>${name}</b> commented on ${it.profileId===me?'your':esc(owner?.name||'')+"'s"} <b>${esc(it.place)}</b></div><div class="quote">"${esc(e.c.text.length>120?e.c.text.slice(0,118)+'…':e.c.text)}"</div><div class="meta2"><span>${ago(e.t)}</span></div></div><span></span></button>`); }
     else if(e.type==='react'){ const it=e.it; const owner=profile(it.profileId);
@@ -1400,7 +1407,7 @@ async function shareCard({title, subtitle, rows, filename}){
 function shareTop(){
   const p=activeProfile(), c=CAT[ui.cat]; const rows=ranked(p.id,c.k).slice(0,6);
   const when=new Date().toLocaleDateString(undefined,{month:'long', year:'numeric'});
-  return shareCard({title:`${p.name}'s top ${c.name.toLowerCase()}`, subtitle:`${ranked(p.id,c.k).length} ranked · ${when}`, filename:`tummi-top-${c.k}.png`,
+  return shareCard({title:`${p.name}'s top ${catMany(c)}`, subtitle:`${ranked(p.id,c.k).length} ranked · ${when}`, filename:`tummi-top-${c.k}.png`,
     rows:rows.map(r=>({lead:'#'+r.rank, name:r.item.place+(r.item.dish?` · ${r.item.dish}`:''), sub:[r.item.location, r.item.style].filter(Boolean).join(' · '), score:r.score, bucket:r.bucket.k, accent:BUCKET_HEX[r.bucket.k][0]}))});
 }
 function shareRecap(){
@@ -1428,7 +1435,7 @@ function viewCompare(){
   return `<div class="pickers">${picker(A.id,'cmp-a','')}<span class="vs-badge">vs</span>${picker(B.id,'cmp-b','r')}</div>
     ${catTabs(ui.cmpCat,'cmp-cat')}
     <div class="card match">${both.length?`<div class="pct num">${pct}%</div><p><b>${esc(A.name)}</b> and <b>${esc(B.name)}</b> are a ${pct}% taste match on ${both.length} shared ${both.length===1?'spot':'spots'}.${big&&Math.abs(big.a.score-big.b.score)>=1.5?` Biggest split: <b>${esc(big.a.item.place)}</b>.`:''}</p>`
-      :`<div class="pct">–</div><p>No ${c.name.toLowerCase()} spots in common yet. Rank the same place to compare.</p>`}</div>
+      :`<div class="pct">–</div><p>No ${c.many?catMany(c):esc(c.one)+' spots'} in common yet. Rank the same place to compare.</p>`}</div>
     ${both.length?`<h3 class="section-title">Both tried</h3><div class="stack">${both.map(x=>{
       const d=Math.round((x.a.score-x.b.score)*10)/10; const ad=Math.abs(d);
       const cls= ad<0.8?'agree':ad>=2.5?'far':'';
@@ -1449,13 +1456,13 @@ function viewGroup(){
   if(ui.groupMin2) rows=rows.filter(r=>r.entries.length>=2);
   rows.sort((x,y)=> y.avg-x.avg || y.entries.length-x.entries.length);
   return `${catTabs(ui.groupCat,'group-cat')}
-    <div class="list-head"><h2>Group ${c.name.toLowerCase()}</h2><span class="sub">${S.profiles.length} ${S.profiles.length===1?'profile':'profiles'}</span></div>
+    <div class="list-head"><h2>Group ${catMany(c)}</h2><span class="sub">${S.profiles.length} ${S.profiles.length===1?'profile':'profiles'}</span></div>
     <div class="chips"><button class="chip ${!ui.groupMin2?'on':''}" data-a="gmin" data-v="0">Everything</button><button class="chip ${ui.groupMin2?'on':''}" data-a="gmin" data-v="1">2+ people tried</button></div>
     ${rows.length?`<div class="list">${rows.map((r,i)=>{ const b=bucketForScore(r.avg);
       return `<div class="row" style="--bc:${b.color};--cc:${c.color}"><div class="rank num">${i+1}</div>${thumb({cat:c.k,photo:r.photo})}
         <div class="meta"><div class="name">${esc(r.place)}</div><div class="sub"><span class="avs">${r.entries.map(e=>avatar(e.p,20)).join('')}</span><span class="num">${r.entries.length>1?`${r.lo.toFixed(1)}–${r.hi.toFixed(1)}`:'1 rating'}</span>${r.location?`<span>${esc(r.location)}</span>`:''}</div></div>
         <div class="right">${scoreBubble(r.avg,b)}${tierBadge(tierOf(r.avg))}</div></div>`; }).join('')}</div>`
-      :`<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>Nothing here yet</h3><p>${ui.groupMin2?'No spot has been ranked by two people yet.':'Nobody has ranked '+c.name.toLowerCase()+' yet.'}</p></div>`}
+      :`<div class="empty" style="--cc:${c.color}"><div class="big">${foodIcon(c.k)}</div><h3>Nothing here yet</h3><p>${ui.groupMin2?'No spot has been ranked by two people yet.':'Nobody has ranked '+catMany(c)+' yet.'}</p></div>`}
     <p class="muted" style="font-size:13px;margin:14px 4px">Group score is the average of everyone's score for that spot. The range shows the lowest and highest.</p>`;
 }
 function viewProfiles(){
@@ -1542,7 +1549,7 @@ function sheetItem(){
     ${it.photo?`<img class="hero" src="${it.photo}" alt="${esc(it.place)}">`:`<div class="hero emoji">${foodIcon(c.k)}</div>`}
     <div class="item-head"><div><h2>${esc(it.place)}</h2>${it.dish?`<div class="dish">${esc(it.dish)}</div>`:''}<div class="tags">${catTag(c)}${it.style?`<span class="tag">${esc(it.style)}</span>`:''}</div></div>
       ${r?`<div class="score-wrap">${scoreBubble(r.score,r.bucket,'big')}${tierBadge(r.tier)}</div>`:''}</div>
-    ${r?`<div class="rankline"><b class="num">#${r.rank} of ${rows.length}</b> ${c.name.toLowerCase()} for ${esc(owner?.name)} · ${r.bucket.label}${r.tied?' · tied':''}</div>`:''}
+    ${r?`<div class="rankline"><b class="num">#${r.rank} of ${rows.length}</b> ${catMany(c)} for ${esc(owner?.name)} · ${r.bucket.label}${r.tied?' · tied':''}</div>`:''}
     ${facts.length||it.address?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${it.address&&it.address!==it.location+', MI'?`<div class="w"><dt>Address</dt><dd>${esc(it.address)}</dd></div>`:''}</dl>`:''}
     ${it.notes?`<div class="notes">${esc(it.notes)}</div>`:''}
     ${socialBlock(it)}
@@ -1585,15 +1592,15 @@ function flowDetails(){
   const pastStyles=Object.values(S.items).filter(i=>i.cat===it.cat && i.style).map(i=>i.style);
   const styles=[...new Set([...c.styles, ...pastStyles])];
   const others=S.profiles.filter(x=>x.id!==it.profileId);
-  const edit=flow.mode==='edit'; const want=flow.mode==='want';
+  const edit=flow.mode==='edit'; const want=flow.mode==='want'; const dest=it.cat==='destination';
   return `<div class="sheet-head"><button data-a="flow-close" aria-label="Close">${ic.x}</button><div class="t">${edit?'Edit details':want?'Want to try':'Rank a bite'}</div><div class="steps">${edit||want?'':'1 of 3'}</div></div>
   <div class="sheet-body">
     ${flow.error?`<div class="err"><span>${flow.error}</span>${flow.dupId?`<button class="small-btn" data-a="rerank" data-id="${flow.dupId}">Re-rank that one instead</button>`:''}</div>`:''}
     <div class="field"><span class="lab">${want?'What kind of food?':`What did ${others.length?esc(p.name):'you'} eat?`}</span><div class="catgrid">${CATS.map(x=>`<button class="ctile ${x.k===it.cat?'on':''}" style="--cc:${x.color};--ct:${x.text}" data-a="f-cat" data-cat="${x.k}" ${edit?'disabled':''}><span class="e">${foodIcon(x.k)}</span>${x.name}</button>`).join('')}</div>${edit?'<span class="opt">To move it to another food, delete it and rank it again.</span>':''}</div>
-    <div class="field"><label for="f-loc">Location <span class="opt">city or neighborhood, used for Areas</span></label><div class="ac"><input id="f-loc" class="input" data-f="location" data-ac="loc" value="${esc(it.location)}" placeholder="Start typing a city" autocomplete="off" maxlength="40" role="combobox" aria-autocomplete="list" aria-controls="ac-loc"><div class="ac-list" id="ac-loc" role="listbox"></div></div></div>
-    <div class="field"><label for="f-place">Place</label><div class="ac"><input id="f-place" class="input" data-f="place" data-ac="place" value="${esc(it.place)}" placeholder="${IN_CLAUDE?'e.g. Smash Shack':'Start typing a restaurant name'}" autocomplete="off" maxlength="60" role="combobox" aria-autocomplete="list" aria-controls="ac-place"><div class="ac-list" id="ac-place" role="listbox"></div></div></div>
+    <div class="field"><label for="f-loc">Location <span class="opt">${dest?'city and country, used for Areas':'city or neighborhood, used for Areas'}</span></label><div class="ac"><input id="f-loc" class="input" data-f="location" data-ac="loc" value="${esc(it.location)}" placeholder="${dest?'e.g. Lisbon, Portugal':'Start typing a city'}" autocomplete="off" maxlength="40" role="combobox" aria-autocomplete="list" aria-controls="ac-loc"><div class="ac-list" id="ac-loc" role="listbox"></div></div></div>
+    <div class="field"><label for="f-place">Place</label><div class="ac"><input id="f-place" class="input" data-f="place" data-ac="place" value="${esc(it.place)}" placeholder="${IN_CLAUDE?'e.g. Smash Shack':dest?'Restaurant, market or stall':'Start typing a restaurant name'}" autocomplete="off" maxlength="60" role="combobox" aria-autocomplete="list" aria-controls="ac-place"><div class="ac-list" id="ac-place" role="listbox"></div></div></div>
     ${pinField(it)}
-    ${want?'':`    <div class="field"><label for="f-dish">Dish name <span class="opt">optional, for a second item from the same place</span></label><input id="f-dish" class="input" data-f="dish" value="${esc(it.dish)}" placeholder="e.g. Double smash w/ onions" autocomplete="off" maxlength="60"></div>
+    ${want?'':`    <div class="field"><label for="f-dish">${dest?'What you had <span class="opt">optional, the dish that made it</span>':'Dish name <span class="opt">optional, for a second item from the same place</span>'}</label><input id="f-dish" class="input" data-f="dish" value="${esc(it.dish)}" placeholder="${dest?'e.g. Pastel de nata':'e.g. Double smash w/ onions'}" autocomplete="off" maxlength="60"></div>
     <div class="field"><label for="f-style">Style <span class="opt">a label for reference, never ranked separately</span></label>
       <div class="chips" style="margin:0">${styles.map(s=>`<button class="chip ${it.style===s?'on':''}" data-a="f-style" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div>
       <input id="f-style" class="input" data-f="style" value="${esc(it.style)}" placeholder="Or type your own" autocomplete="off" maxlength="30"></div>
@@ -1635,7 +1642,7 @@ function flowResult(){
   <div class="sheet-body"><div class="result" style="--cc:${c.color}">
     <div class="burst">${scoreBubble(r.score,r.bucket,'big')}</div>${tierBadge(r.tier)}
     <h2 style="font-size:28px">${esc(it.place)}</h2>
-    <p class="muted" style="margin:0;font-size:17px">is <b class="num" style="color:var(--ink)">#${r.rank} of ${rows.length}</b> ${c.name.toLowerCase()}${r.tied?', tied':''}</p>
+    <p class="muted" style="margin:0;font-size:17px">is <b class="num" style="color:var(--ink)">#${r.rank} of ${rows.length}</b> ${catMany(c)}${r.tied?', tied':''}</p>
     ${rows.length<MIN_FOR_STABLE?`<p class="muted" style="margin:6px 0 0;font-size:14px;max-width:30ch">Rank ${MIN_FOR_STABLE-rows.length} more to settle the scale.</p>`:''}
   </div></div>
   <div class="sheet-foot"><div class="two"><button class="btn" data-a="flow-another">Rank another</button><button class="btn primary" data-a="flow-done">Done</button></div></div>`;
