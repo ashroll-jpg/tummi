@@ -621,18 +621,28 @@ function ranked(pid,cat){
 function hasRanked(pid, cat, place){ const k=norm(place); return Object.values(S.items).some(i=>i.profileId===pid && i.cat===cat && norm(i.place)===k); }
 function alsoCats(it){ return CATS.filter(c=>c.k!==it.cat && !hasRanked(it.profileId,c.k,it.place)).sort((a,b)=>(b.k==='destination')-(a.k==='destination')); }
 function placePrefill(it, forPid){
-  const withIds=[...new Set([...(it.withIds||[]), it.profileId])].filter(id=>id!==forPid && profile(id));
+  const mine=samePerson(forPid);
+  const withIds=[...new Set([...(it.withIds||[]), it.profileId])].filter(id=>!mine.has(id) && profile(id));
   return {place:it.place, location:it.location||'', address:it.address||'', lat:it.lat??null, lng:it.lng??null, date:it.date||today(), withIds, withText:it.withText||''};
 }
 function skipKey(pid){ return 'tummi_skip_'+pid; }
 function skipped(pid){ try{ return JSON.parse(localStorage.getItem(skipKey(pid))||'[]'); }catch(_){ return []; } }
 function skipRate(pid,id){ try{ localStorage.setItem(skipKey(pid), JSON.stringify([...skipped(pid), id].slice(-300))); }catch(_){} }
+// a person can have more than one profile in a crew (one made on a friend's phone, one on their own);
+// same name means same person, like when joining a crew
+function samePerson(pid){
+  const me=profile(pid); const n=norm(me?.name);
+  if(!n || n==='me') return new Set([pid]);
+  return new Set(S.profiles.filter(p=>p.id===pid || norm(p.name)===n).map(p=>p.id));
+}
+function taggedOn(it, pid){ const ids=samePerson(pid); return !ids.has(it.profileId) && (it.withIds||[]).some(x=>ids.has(x)); }
+function hasRankedAny(pid, cat, place){ return [...samePerson(pid)].some(id=>hasRanked(id,cat,place)); }
 // places someone else tagged you on that you haven't ranked yet
 function toRate(pid){
   const sk=new Set(skipped(pid)), seen=new Set(), out=[];
-  Object.values(S.items).filter(i=>!i.demo && i.profileId!==pid && (i.withIds||[]).includes(pid) && CAT[i.cat] && profile(i.profileId) && !sk.has(i.id))
+  Object.values(S.items).filter(i=>!i.demo && taggedOn(i,pid) && CAT[i.cat] && profile(i.profileId) && !sk.has(i.id))
     .sort((a,b)=>(b.createdAt||0)-(a.createdAt||0))
-    .forEach(i=>{ const k=i.cat+'|'+norm(i.place); if(seen.has(k) || hasRanked(pid,i.cat,i.place)) return; seen.add(k); out.push(i); });
+    .forEach(i=>{ const k=i.cat+'|'+norm(i.place); if(seen.has(k) || hasRankedAny(pid,i.cat,i.place)) return; seen.add(k); out.push(i); });
   return out;
 }
 function todoCard(){
@@ -1597,7 +1607,7 @@ function sheetItem(){
     ${facts.length||it.address?`<dl class="facts">${facts.map(([k,v])=>`<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join('')}${it.address&&it.address!==it.location+', MI'?`<div class="w"><dt>Address</dt><dd>${esc(it.address)}</dd></div>`:''}</dl>`:''}
     ${it.notes?`<div class="notes">${esc(it.notes)}</div>`:''}
     ${socialBlock(it)}
-    ${it.profileId!==S.activeId && (it.withIds||[]).includes(S.activeId) && !hasRanked(S.activeId,it.cat,it.place)?`<button class="btn primary block" data-a="rate-it" data-id="${it.id}" style="margin-top:12px">I was there too · rate it</button>`:''}
+    ${taggedOn(it,S.activeId) && !hasRankedAny(S.activeId,it.cat,it.place)?`<button class="btn primary block" data-a="rate-it" data-id="${it.id}" style="margin-top:12px">I was there too · rate it</button>`:''}
     ${it.profileId===S.activeId?alsoBlock(it):''}
     <div class="actions"><button class="btn primary" data-a="rerank" data-id="${it.id}">Re-rank</button><button class="btn" data-a="edit-item" data-id="${it.id}">Edit details</button>
       ${hasPin(it)&&!IN_CLAUDE?`<button class="btn wide" data-a="show-on-map" data-id="${it.id}">Show on map</button>`:''}
